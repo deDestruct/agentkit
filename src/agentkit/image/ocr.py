@@ -16,6 +16,7 @@ from agentkit.image._io import (
     open_image,
     stage_output,
 )
+from agentkit.image._ocr_warnings import collect_ocr_warnings
 
 OCR_EXTRAS = {"rapidocr": "ocr", "rapidocrlite": "ocr-lite"}
 type Region = tuple[int, int, int, int]
@@ -166,6 +167,9 @@ def ocr_image(
         "text": "\n".join(line["text"] for line in lines),
         "lines": lines,
     }
+    warnings = collect_ocr_warnings(line["text"] for line in lines)
+    if warnings:
+        result["warnings"] = warnings
     if output is None:
         return result
     with stage_output(output, max_file_size=MAX_FILE_SIZE) as temporary:

@@ -9,6 +9,7 @@ from PIL import Image
 
 from agentkit import cli
 from agentkit.image import ocr
+from agentkit.image._ocr_warnings import collect_ocr_warnings
 
 
 @pytest.fixture
@@ -23,7 +24,12 @@ def model_files(tmp_path: Path) -> tuple[Path, Path, Path]:
 
 
 @pytest.mark.parametrize(
-    ("backend", "save_report"), [("rapidocr", False), ("rapidocrlite", True)]
+    ("backend", "save_report", "text"),
+    [
+        ("rapidocr", False, "Пример"),
+        ("rapidocr", False, "Термин Д№S"),
+        ("rapidocrlite", True, "Термин Д№S"),
+    ],
 )
 def test_ocr_cli_routes_local_models_and_maps_region_coordinates(
     monkeypatch: pytest.MonkeyPatch,
@@ -33,6 +39,7 @@ def test_ocr_cli_routes_local_models_and_maps_region_coordinates(
     model_files: tuple[Path, Path, Path],
     backend: str,
     save_report: bool,
+    text: str,
 ) -> None:
     detector, recognizer, dictionary = model_files
 
@@ -46,7 +53,7 @@ def test_ocr_cli_routes_local_models_and_maps_region_coordinates(
         assert image.size == (3, 2)
         assert options == {"use_det": True, "use_cls": False, "use_rec": True}
         return SimpleNamespace(
-            txts=("Пример",),
+            txts=(text,),
             scores=(0.9,),
             boxes=[[[0, 0], [2.4, 0], [2.4, 1.2], [0, 1.2]]],
         )
@@ -93,12 +100,37 @@ def test_ocr_cli_routes_local_models_and_maps_region_coordinates(
     if save_report:
         assert result == {"status": "ok", "backend": backend, "output": str(report)}
         result = json.loads(report.read_text(encoding="utf-8"))
-    assert result == {
+    expected: dict[str, object] = {
         "status": "ok",
         "backend": backend,
-        "text": "Пример",
-        "lines": [{"text": "Пример", "confidence": 0.9, "box": [1, 0, 4, 2]}],
+        "text": text,
+        "lines": [{"text": text, "confidence": 0.9, "box": [1, 0, 4, 2]}],
     }
+    if text == "Термин Д№S":
+        expected["warnings"] = [
+            {"line": 1, "code": "embedded_number_sign", "text": "Д№S"}
+        ]
+    assert result == expected
+
+
+def test_ocr_warnings_flag_suspicious_fragments_instead_of_entire_mixed_lines() -> None:
+    lines = [
+        "IP-адрес и Cisco Packet Tracer. ГОСТ № 123, дом№5",
+        "Настройка I\u0420-сети для VLA№1",
+        "Фамилия.\u0422.A и Имярек \u041e.A.",
+        "A. Пример и Участник \u0422. \u0410.",
+        "Д№S и R2Iв\u04451",
+    ]
+
+    assert collect_ocr_warnings(lines) == [
+        {"line": 2, "code": "mixed_script", "text": "I\u0420"},
+        {"line": 2, "code": "embedded_number_sign", "text": "VLA№1"},
+        {"line": 3, "code": "mixed_initials", "text": "Фамилия.\u0422.A"},
+        {"line": 3, "code": "mixed_initials", "text": "Имярек \u041e.A."},
+        {"line": 4, "code": "mixed_initials", "text": "A. Пример"},
+        {"line": 5, "code": "mixed_script", "text": "R2Iв\u04451"},
+        {"line": 5, "code": "embedded_number_sign", "text": "Д№S"},
+    ]
 
 
 @pytest.mark.parametrize(
