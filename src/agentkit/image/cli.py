@@ -25,6 +25,8 @@ from agentkit.image.grid import (
     PALETTE as GRID_PALETTE,
 )
 from agentkit.image.info import get_image_info
+from agentkit.image.ocr import OCR_EXTRAS, ocr_image
+from agentkit.image.ocr_profiles import load_ocr_profiles
 from agentkit.image.pipeline import STEP_SYNTAX, pipeline_image
 from agentkit.image.resize import resize_image
 from agentkit.image.rotate import ANGLES, rotate_image
@@ -86,6 +88,24 @@ def register(image_parser: argparse.ArgumentParser) -> None:
     info = tool.add_parser("info", help="Metadata of image")
     info.add_argument("path", help="Source image path")
     info.set_defaults(func=handle_info)
+
+    ocr = tool.add_parser("ocr", help="Recognize text with local ONNX models")
+    ocr.add_argument("path", help="Source image path")
+    ocr.add_argument("--model", help="Saved model profile. Defaults to default_model in the OCR config.")
+    config_help = "OCR profiles JSON path. Defaults to ocr.json in the AgentKit installation."
+    ocr.add_argument("--config", help=config_help)
+    ocr.add_argument("--backend", choices=("auto", *OCR_EXTRAS), help="Override the saved OCR backend or select one for local files")
+    ocr.add_argument("--det-model", help="Local text detector .onnx file")
+    ocr.add_argument("--rec-model", help="Local text recognizer .onnx file")
+    ocr.add_argument("--dict", dest="dictionary", help="Matching recognizer vocabulary .txt file")
+    ocr.add_argument("--rec-size", type=int, nargs=2, metavar=("WIDTH", "HEIGHT"), help="Recognizer input size. Defaults to the backend setting.")
+    ocr.add_argument("--region", type=_parse_region, help="Read only this region as x1,y1,x2,y2")
+    ocr.add_argument("--out", help="New JSON report path. Defaults to stdout.")
+    ocr.set_defaults(func=handle_ocr, ocr_parser=ocr)
+
+    ocr_models = tool.add_parser("ocr-models", help="List configured OCR model profiles")
+    ocr_models.add_argument("--config", help=config_help)
+    ocr_models.set_defaults(func=handle_ocr_models)
 
     crop = tool.add_parser("crop", help="Crop image")
     crop.add_argument("path", help="Source image path")
@@ -285,6 +305,50 @@ def register(image_parser: argparse.ArgumentParser) -> None:
 def handle_info(args: argparse.Namespace) -> None:
     result = get_image_info(args.path)
     print(json.dumps(result, ensure_ascii=False, indent=2))
+
+
+def handle_ocr(args: argparse.Namespace) -> None:
+    det_model, rec_model, dictionary = args.det_model, args.rec_model, args.dictionary
+    backend = args.backend
+    rec_size = tuple(args.rec_size) if args.rec_size is not None else None
+    if any(value is not None for value in (det_model, rec_model, dictionary)):
+        if args.model is not None or args.config is not None:
+            args.ocr_parser.error("Use --model or local model files. --config applies to saved profiles.")
+        if det_model is None or rec_model is None or dictionary is None:
+            args.ocr_parser.error("Local model files require --det-model, --rec-model and --dict together.")
+    else:
+        profile = load_ocr_profiles(args.config).select(args.model)
+        det_model, rec_model, dictionary = profile.det_model, profile.rec_model, profile.dictionary
+        if backend is None:
+            backend = profile.backend
+        if rec_size is None:
+            rec_size = profile.rec_size
+
+    result = ocr_image(
+        args.path,
+        det_model=det_model,
+        rec_model=rec_model,
+        dictionary=dictionary,
+        backend=backend if backend is not None else "auto",
+        region=args.region,
+        rec_size=rec_size,
+        output=args.out,
+    )
+    print(json.dumps(result, ensure_ascii=False, separators=(",", ":"), allow_nan=False))
+
+
+def handle_ocr_models(args: argparse.Namespace) -> None:
+    profiles = load_ocr_profiles(args.config)
+    result = {
+        "status": "ok",
+        "config": str(profiles.path),
+        "default_model": profiles.default_model,
+        "models": [
+            {"name": name, "backend": profile.backend, "languages": profile.languages}
+            for name, profile in profiles.models.items()
+        ],
+    }
+    print(json.dumps(result, ensure_ascii=False, separators=(",", ":")))
 
 
 def handle_crop(args: argparse.Namespace) -> None:

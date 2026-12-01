@@ -89,6 +89,25 @@ def load_single_frame(image: Image.Image) -> None:
     image.load()
 
 
+@contextmanager
+def stage_output(
+    output: Path,
+    *,
+    max_file_size: int,
+) -> Generator[Path]:
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(
+        dir=output.parent, prefix=".agentkit-", ignore_cleanup_errors=True
+    ) as temporary_dir:
+        temporary = Path(temporary_dir) / "result.tmp"
+        yield temporary
+        if not 0 < temporary.stat().st_size <= max_file_size:
+            raise ValueError("Output file must be between 1 byte and 100 MiB")
+
+        # Publish the complete file without replacing an existing entry.
+        os.link(temporary, output)
+
+
 def publish_image(
     image: Image.Image,
     output: Path,
@@ -97,14 +116,5 @@ def publish_image(
     *,
     max_file_size: int,
 ) -> None:
-    output.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(
-        dir=output.parent, prefix=".agentkit-", ignore_cleanup_errors=True
-    ) as temporary_dir:
-        temporary = Path(temporary_dir) / "result.tmp"
+    with stage_output(output, max_file_size=max_file_size) as temporary:
         image.save(temporary, format=output_format, **save_options)
-        if not 0 < temporary.stat().st_size <= max_file_size:
-            raise ValueError("Output file must be between 1 byte and 100 MiB")
-
-        # Publish the complete file without replacing an existing entry.
-        os.link(temporary, output)

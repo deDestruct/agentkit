@@ -15,7 +15,7 @@ from agentkit.docx._backends._base import (
     BackendUnavailableError,
 )
 
-COMMANDS = ("info", "crop", "resize", "rotate", "sheet", "annotate", "pipeline")
+COMMANDS = ("info", "crop", "resize", "rotate", "sheet", "annotate", "pipeline", "ocr", "ocr-models")
 
 
 def _invoke(monkeypatch: pytest.MonkeyPatch, *arguments: str) -> int:
