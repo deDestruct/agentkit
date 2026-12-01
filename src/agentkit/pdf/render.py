@@ -1,41 +1,24 @@
-import json
 import math
-from contextlib import closing
+from contextlib import closing, suppress
 from io import BytesIO
 from pathlib import Path
-from tempfile import NamedTemporaryFile
 
 import pypdfium2 as pdfium
 
-MAX_FILE_SIZE = 100 * 1024 * 1024  # 100 MiB
+from agentkit.pdf._io import (
+    MAX_FILE_SIZE,
+    check_output_available,
+    encode_json,
+    read_pdf,
+    resolve_pdf_paths,
+    write_output,
+)
+
 MAX_PIXELS = 50_000_000
 
 DEFAULT_DPI = 150
 MIN_DPI = 1
 MAX_DPI = 600
-
-
-def _write_file(output: Path, data: bytes) -> None:
-    if len(data) > MAX_FILE_SIZE:
-        raise ValueError(f"Output exceeds 100 MiB limit: {output}")
-
-    temporary_path: Path | None = None
-
-    try:
-        with NamedTemporaryFile(
-            mode="wb",
-            dir=output.parent,
-            suffix=".tmp",
-            delete=False,
-        ) as stream:
-            temporary_path = Path(stream.name)
-            stream.write(data)
-
-        output.hardlink_to(temporary_path)
-
-    finally:
-        if temporary_path is not None:
-            temporary_path.unlink(missing_ok=True)
 
 
 def _render_page(
@@ -97,7 +80,7 @@ def _render_page(
 
             data = buffer.getvalue()
 
-    _write_file(output, data)
+    write_output(output, data)
 
     return {
         "page": page_number,
@@ -117,17 +100,7 @@ def render_pdf(
     *,
     original_source: Path | None = None,
 ) -> dict[str, str]:
-    source = Path(source).expanduser().resolve(strict=True)
-    output = Path(output).expanduser().resolve()
-
-    if not source.is_file():
-        raise ValueError(f"Not a regular file: {source}")
-
-    if source == output:
-        raise ValueError("Source and output must be different")
-
-    if output.exists():
-        raise FileExistsError(f"Output already exists: {output}")
+    source, output = resolve_pdf_paths(source, output)
 
     if type(dpi) is not int or not MIN_DPI <= dpi <= MAX_DPI:
         raise ValueError(
@@ -146,23 +119,11 @@ def render_pdf(
         if result_path == source:
             raise ValueError("Source and result must be different")
 
-        if result_path.exists():
-            raise FileExistsError(
-                f"Output already exists: {result_path}"
-            )
+        check_output_available(result_path)
     else:
         result_path = output / "result.json"
 
-    with source.open("rb") as stream:
-        data = stream.read(MAX_FILE_SIZE + 1)
-
-    size = len(data)
-
-    if size == 0:
-        raise ValueError(f"File is empty: {source}")
-
-    if size > MAX_FILE_SIZE:
-        raise ValueError(f"File exceeds 100 MiB limit: {source}")
+    data = read_pdf(source)
 
     created_files: list[Path] = []
     created_directory = False
@@ -229,24 +190,20 @@ def render_pdf(
             "pages": rendered_pages,
         }
 
-        payload = (
-            json.dumps(
-                result,
-                ensure_ascii=False,
-                indent=2,
-                allow_nan=False,
-            ) + "\n"
-        ).encode("utf-8")
-
-        _write_file(result_path, payload)
+        payload = encode_json(result)
+        if len(payload) > MAX_FILE_SIZE:
+            raise ValueError(f"Output exceeds 100 MiB limit: {result_path}")
+        write_output(result_path, payload)
         created_files.append(result_path)
 
     except BaseException as exc:
         for created_path in reversed(created_files):
-            created_path.unlink(missing_ok=True)
+            with suppress(OSError):
+                created_path.unlink(missing_ok=True)
 
         if created_directory:
-            output.rmdir()
+            with suppress(OSError):
+                output.rmdir()
 
         if isinstance(exc, pdfium.PdfiumError):
             raise ValueError(

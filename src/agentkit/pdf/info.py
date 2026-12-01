@@ -1,43 +1,18 @@
-import json
 import math
 from contextlib import closing
 from pathlib import Path
-from tempfile import NamedTemporaryFile
 
 import pypdfium2 as pdfium
 
-MAX_FILE_SIZE = 100 * 1024 * 1024  # 100 MiB
+from agentkit.pdf._io import read_pdf, resolve_pdf_paths, write_json_output
 
 
 def get_pdf_info(
     source: str | Path,
     output: str | Path,
 ) -> dict[str, str]:
-    source = Path(source).expanduser().resolve(strict=True)
-    output = Path(output).expanduser().resolve()
-
-    if not source.is_file():
-        raise ValueError(f"Not a regular file: {source}")
-
-    if source == output:
-        raise ValueError("Source and output must be different")
-
-    if output.suffix.lower() != ".json":
-        raise ValueError("Output must be a JSON file")
-
-    if output.exists():
-        raise FileExistsError(f"Output already exists: {output}")
-
-    with source.open("rb") as stream:
-        data = stream.read(MAX_FILE_SIZE + 1)
-
-    size = len(data)
-
-    if size == 0:
-        raise ValueError(f"File is empty: {source}")
-
-    if size > MAX_FILE_SIZE:
-        raise ValueError(f"File exceeds 100 MiB limit: {source}")
+    source, output = resolve_pdf_paths(source, output, require_json=True)
+    data = read_pdf(source)
 
     try:
         with pdfium.PdfDocument(data) as document:
@@ -96,7 +71,7 @@ def get_pdf_info(
             result = {
                 "path": str(source),
                 "format": "PDF",
-                "size_bytes": size,
+                "size_bytes": len(data),
                 "page_count": page_count,
                 "pdf_version": document.get_version(),
                 "metadata": document.get_metadata_dict(skip_empty=True),
@@ -108,37 +83,7 @@ def get_pdf_info(
             f"Invalid, unsupported or password-protected PDF: {source}"
         ) from exc
 
-    payload = (
-        json.dumps(
-            result,
-            ensure_ascii=False,
-            indent=2,
-            allow_nan=False,
-        ) + "\n"
-    ).encode("utf-8")
-
-    if len(payload) > MAX_FILE_SIZE:
-        raise ValueError("Output JSON exceeds 100 MiB limit")
-
-    output.parent.mkdir(parents=True, exist_ok=True)
-
-    temporary_path: Path | None = None
-
-    try:
-        with NamedTemporaryFile(
-            mode="wb",
-            dir=output.parent,
-            suffix=".tmp",
-            delete=False,
-        ) as stream:
-            temporary_path = Path(stream.name)
-            stream.write(payload)
-
-        output.hardlink_to(temporary_path)
-
-    finally:
-        if temporary_path is not None:
-            temporary_path.unlink(missing_ok=True)
+    write_json_output(output, result)
 
     return {
         "status": "ok",

@@ -1,13 +1,11 @@
-import json
 import math
 from contextlib import closing
 from pathlib import Path
-from tempfile import NamedTemporaryFile
 from typing import TypedDict
 
 import pypdfium2 as pdfium
 
-MAX_FILE_SIZE = 100 * 1024 * 1024  # 100 MiB
+from agentkit.pdf._io import read_pdf, resolve_pdf_paths, write_json_output
 
 
 class TextBox(TypedDict):
@@ -142,34 +140,12 @@ def extract_pdf_text(
     page: int | None = None,
     boxes: bool = False,
 ) -> dict[str, str]:
-    source = Path(source).expanduser().resolve(strict=True)
-    output = Path(output).expanduser().resolve()
-
-    if not source.is_file():
-        raise ValueError(f"Not a regular file: {source}")
-
-    if source == output:
-        raise ValueError("Source and output must be different")
-
-    if output.suffix.lower() != ".json":
-        raise ValueError("Output must be a JSON file")
-
-    if output.exists():
-        raise FileExistsError(f"Output already exists: {output}")
+    source, output = resolve_pdf_paths(source, output, require_json=True)
 
     if page is not None and (type(page) is not int or page < 1):
         raise ValueError("Page number must be a positive integer")
 
-    with source.open("rb") as stream:
-        data = stream.read(MAX_FILE_SIZE + 1)
-
-    size = len(data)
-
-    if size == 0:
-        raise ValueError(f"File is empty: {source}")
-
-    if size > MAX_FILE_SIZE:
-        raise ValueError(f"File exceeds 100 MiB limit: {source}")
+    data = read_pdf(source)
 
     try:
         with pdfium.PdfDocument(data) as document:
@@ -220,37 +196,7 @@ def extract_pdf_text(
         "pages": pages,
     }
 
-    payload = (
-        json.dumps(
-            result,
-            ensure_ascii=False,
-            indent=2,
-            allow_nan=False,
-        ) + "\n"
-    ).encode("utf-8")
-
-    if len(payload) > MAX_FILE_SIZE:
-        raise ValueError("Output JSON exceeds 100 MiB limit")
-
-    output.parent.mkdir(parents=True, exist_ok=True)
-
-    temporary_path: Path | None = None
-
-    try:
-        with NamedTemporaryFile(
-            mode="wb",
-            dir=output.parent,
-            suffix=".tmp",
-            delete=False,
-        ) as stream:
-            temporary_path = Path(stream.name)
-            stream.write(payload)
-
-        output.hardlink_to(temporary_path)
-
-    finally:
-        if temporary_path is not None:
-            temporary_path.unlink(missing_ok=True)
+    write_json_output(output, result)
 
     return {
         "status": "ok",
