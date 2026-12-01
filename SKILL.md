@@ -1,40 +1,40 @@
 ---
 name: agentkit
-description: CLI toolkit for inspecting, rendering and processing images, PDF and DOCX files. Prefer these tools over writing custom scripts for supported file operations.
+description: Analyzes images and inspects PDF and DOCX files with AgentKit. Use for exact pixel colors, color-region coordinates, screenshot differences, image crops or transforms, document text or structure, or page rendering.
 ---
 
 # AgentKit
 
-Use AgentKit for file inspection, visual analysis and routine file processing. Avoid implementing custom scripts for operations already supported by AgentKit.
+Run the matching AgentKit command for supported file operations. For exact colors, coordinates, or differences, check the command's result before reporting a finding.
 
 ## Tool discovery
 
-AgentKit exposes a hierarchical CLI. Discover available commands and their arguments using `--help`:
-
-```bash
-agentkit --help
-agentkit image --help
-agentkit pdf --help
-agentkit docx --help
-agentkit docx structure --help
-```
-
-Consult command-specific help when unsure about arguments. Do not invent unsupported flags.
+Use `agentkit --help` to discover command groups. Check command-specific help for argument order or flags, for example `agentkit image find --help`.
 
 ## Tool selection
 
 ### Images
 
-- `image info` — inspect image properties.
-- `image crop` — inspect a specific image region.
+| Requested result | Command |
+| --- | --- |
+| Exact RGBA at known coordinates or color statistics for a box | `image sample --points` or `--region`. Read JSON from stdout. Use `--neighbors` with `--points` for a 3×3 neighborhood. |
+| Coordinates of regions that match a given color | `image find --color`. Read `components[].box` from the returned JSON file. Use `--region` to search within a known area. |
+| An image of a known rectangle | `image crop`. Open the output image to inspect the contents. |
+| Pixel changes between two images of the same size | `image diff`. Read the JSON summary for counts or open the PNG to see where changes occurred. |
+| Image size, mode, or format | `image info`. |
+| Coordinate labels to help pick a point or box | `image grid`. |
+
 - `image resize` — resize an image while preserving its aspect ratio.
 - `image rotate` — rotate an image clockwise by 90, 180 or 270 degrees.
 - `image annotate` — add geometric annotations.
-- `image grid` — overlay a coordinate grid with optional labels for visual inspection.
-- `image find` — locate connected regions of a reference color and write a JSON analysis artifact.
-- `image diff` — compare two images, writing a JSON difference report and a PNG visualization.
-- `image sample` — inspect exact pixels, 3x3 neighborhoods and regional color statistics.
+- `image pipeline` — apply several known edits to one input and save the final image. Repeat `--step` for `crop`, `rotate`, `resize`, or `annotate`. For example, `agentkit image pipeline screen.png --step "crop 10 20 90 60" --step "resize 2" --out detail.png`. Each step sees the result of the previous step.
 - `image sheet` — combine multiple images for visual inspection.
+
+**Example. Find and show a colored marker.**
+
+1. If the color is unknown and a point on the marker is known, run `agentkit image sample screen.png --points "12,24"`. Read the RGB channels from `points[0].rgba`.
+2. Search for the color with `agentkit image find screen.png marker.json --color "#D62828"`. Read the matching component's box from the JSON report.
+3. Use the box directly as crop coordinates. Both commands use exclusive right and bottom edges. For `[10,20,90,60]`, run `agentkit image crop screen.png 10 20 90 60 --out marker.png`. Open the crop to confirm it shows the marker.
 
 ### PDF
 
@@ -73,7 +73,7 @@ Open rendered images using the available image-viewing tool. Use contact sheets 
 
 - Check the process exit code.
 - Read the JSON response from stdout on success.
-- Inspect stderr on failure.
+- Read the JSON error on stderr. If it gives a parameter constraint, correct the argument before retrying.
 - Follow returned paths to access generated files and manifests.
 - Use unique output paths. Existing files are not overwritten.
 - Avoid repeated extraction or rendering when previous results remain valid.
@@ -84,6 +84,6 @@ Open rendered images using the available image-viewing tool. Use contact sheets 
 - Maximum file size: 100 MiB.
 - Maximum raster image size: 50 million pixels.
 - Image transformations operate on stored pixels: EXIF Orientation is not applied automatically.
-- Output metadata, including EXIF, ICC and DPI, is not preserved.
+- Preservation of output metadata, including EXIF, ICC and DPI, is not guaranteed.
 - DOCX rendering is currently Windows-only and requires Microsoft Word. Use trusted documents only.
 - Document generation, editing and specialized operations remain the agent's responsibility.
