@@ -104,15 +104,15 @@ def render_pdf(
 
     if type(dpi) is not int or not MIN_DPI <= dpi <= MAX_DPI:
         raise ValueError(
-            f"DPI must be an integer between {MIN_DPI} and {MAX_DPI}"
+            f"--dpi must be an integer ({MIN_DPI}..{MAX_DPI})"
         )
 
     if page is not None:
         if type(page) is not int or page < 1:
-            raise ValueError("Page number must be a positive integer")
+            raise ValueError("--page must be a positive integer (1-based)")
 
         if output.suffix.lower() != ".png":
-            raise ValueError("Output must be a PNG file")
+            raise ValueError("--out must end in .png when --page is set")
 
         result_path = output.with_suffix(".json")
 
@@ -137,7 +137,7 @@ def render_pdf(
 
             if page is not None and page > page_count:
                 raise ValueError(
-                    f"Page {page} is out of range: 1..{page_count}"
+                    f"--page {page} is out of range (1..{page_count})"
                 )
 
             if page is not None:

@@ -2,6 +2,7 @@ from pathlib import Path
 
 from PIL import ImageDraw
 
+from agentkit.image._coordinates import RECTANGLE_ORDER, rectangle_bounds
 from agentkit.image._io import (
     MAX_FILE_SIZE,
     MAX_PIXELS,
@@ -44,15 +45,15 @@ def annotate_image(
         or len(coordinates) != 4
         or any(type(value) is not int for value in coordinates)
     ):
-        raise TypeError("Coordinates must contain exactly four integers")
+        raise TypeError("Coordinates must contain exactly four integers (x1 y1 x2 y2)")
 
     x1, y1, x2, y2 = coordinates
     if min(x1, y1, x2, y2) < 0:
-        raise ValueError("Coordinates cannot be negative")
+        raise ValueError("Coordinates cannot be negative (x1, y1, x2, y2 >= 0)")
     if shape == "rectangle" and (x2 <= x1 or y2 <= y1):
-        raise ValueError("Rectangle requires x2 > x1 and y2 > y1")
+        raise ValueError(f"Rectangle requires {RECTANGLE_ORDER}")
     if shape == "line" and (x1, y1) == (x2, y2):
-        raise ValueError("Line endpoints must be different")
+        raise ValueError("Line endpoints must be different ((x1, y1) != (x2, y2))")
     if type(STROKE_WIDTH) is not int or STROKE_WIDTH < 1:
         raise ValueError("Stroke width must be a positive integer")
 
@@ -66,10 +67,11 @@ def annotate_image(
         width, height = image.size
         # Rectangles use crop's exclusive right/bottom boundaries.
         if shape == "rectangle" and (x2 > width or y2 > height):
-            raise ValueError(f"Rectangle exceeds image bounds ({width}x{height})")
+            raise ValueError(f"Rectangle exceeds image bounds ({rectangle_bounds(width, height)})")
         if shape == "line" and (max(x1, x2) >= width or max(y1, y2) >= height):
             raise ValueError(
-                f"Coordinates must be within 0..{width - 1}, 0..{height - 1}"
+                f"Line coordinates must be within 0..{width - 1} (x1, x2) "
+                f"and 0..{height - 1} (y1, y2)"
             )
         load_single_frame(image)
 

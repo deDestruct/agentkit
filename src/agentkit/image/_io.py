@@ -32,20 +32,20 @@ def prepare_image_paths(
     # Resolve the parent so an existing symlink at the final path stays visible.
     output = requested.parent.resolve() / requested.name
     if source == output:
-        raise ValueError("Source and output must be different")
+        raise ValueError("path and --out must be different")
     if output.exists() or output.is_symlink():
         raise FileExistsError(f"Output already exists: {output}")
 
     output_format = OUTPUT_FORMATS.get(output.suffix.lower())
     if output_format is None:
-        raise ValueError(f"Unsupported output format: {output.suffix}")
+        raise ValueError(f"Unsupported output format for --out: {output.suffix!r} (use {', '.join(OUTPUT_FORMATS)})")
     if quality is not None:
         if type(quality) is not int:
-            raise TypeError("JPEG quality must be an integer")
+            raise TypeError("--quality must be an integer (1..95, JPEG only)")
         if not 1 <= quality <= 95:
-            raise ValueError("JPEG quality must be between 1 and 95")
+            raise ValueError("--quality must be between 1 and 95")
         if output_format != "JPEG":
-            raise ValueError("Quality is supported only for JPEG output")
+            raise ValueError("--quality only for JPEG (--out .jpg or .jpeg)")
 
     save_options = {}
     if output_format == "JPEG":

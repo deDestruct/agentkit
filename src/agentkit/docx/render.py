@@ -29,7 +29,7 @@ def _select_backend(
 ) -> ConversionBackend:
     if name not in ("auto", "word"):
         raise ValueError(
-            f"Unsupported DOCX backend: {name}"
+            f"--backend must be auto or word (got {name!r})"
         )
 
     backend = WordBackend()
@@ -62,12 +62,12 @@ def render_docx(
 
     if source.suffix.lower() != ".docx":
         raise ValueError(
-            "Source must be a DOCX file"
+            "path must end in .docx"
         )
 
     if source == output:
         raise ValueError(
-            "Source and output must be different"
+            "path and --out must be different"
         )
 
     if output.exists():
@@ -77,24 +77,23 @@ def render_docx(
 
     if type(dpi) is not int or not MIN_DPI <= dpi <= MAX_DPI:
         raise ValueError(
-            f"DPI must be an integer between "
-            f"{MIN_DPI} and {MAX_DPI}"
+            f"--dpi must be an integer ({MIN_DPI}..{MAX_DPI})"
         )
 
     if not math.isfinite(timeout) or timeout <= 0:
         raise ValueError(
-            "Timeout must be finite and positive"
+            "--timeout must be finite and > 0 seconds"
         )
 
     if page is not None:
         if type(page) is not int or page < 1:
             raise ValueError(
-                "Page number must be a positive integer"
+                "--page must be a positive integer (1-based)"
             )
 
         if output.suffix.lower() != ".png":
             raise ValueError(
-                "Output must be a PNG file"
+                "--out must end in .png when --page is set"
             )
 
         result_path = output.with_suffix(".json")

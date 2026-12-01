@@ -9,6 +9,8 @@ from typing import Any
 
 from PIL import Image, UnidentifiedImageError
 
+from agentkit.image._coordinates import RECTANGLE_ORDER, rectangle_bounds
+
 MAX_FILE_SIZE = 100 * 1024 * 1024
 MAX_PIXELS = 50_000_000
 MAX_POINTS = 10
@@ -113,7 +115,7 @@ def _validate_points(points: Sequence[Point]) -> list[Point]:
         raise TypeError("Points must be a sequence of coordinate pairs")
     if not 1 <= len(points) <= MAX_POINTS:
         raise ValueError(
-            f"Points must contain between 1 and {MAX_POINTS} coordinate pairs"
+            f"--points must contain between 1 and {MAX_POINTS} x,y pairs"
         )
 
     validated: list[Point] = []
@@ -134,13 +136,13 @@ def _validate_region(region: Region) -> Region:
         or len(region) != 4
         or any(type(value) is not int for value in region)
     ):
-        raise TypeError("Region must contain exactly four integers")
+        raise TypeError("--region must contain four integers (x1,y1,x2,y2)")
 
     x1, y1, x2, y2 = region
     if x1 < 0 or y1 < 0:
-        raise ValueError("Region coordinates cannot be negative")
+        raise ValueError(f"--region coordinates cannot be negative ({RECTANGLE_ORDER})")
     if x2 <= x1 or y2 <= y1:
-        raise ValueError("Region requires x2 > x1 and y2 > y1")
+        raise ValueError(f"Region requires {RECTANGLE_ORDER} (--region)")
     return (x1, y1, x2, y2)
 
 
@@ -151,10 +153,10 @@ def _validate_point_bounds(
 ) -> None:
     for x, y in points:
         if x < 0 or y < 0:
-            raise ValueError("Point coordinates cannot be negative")
+            raise ValueError("--points cannot be negative (x >= 0, y >= 0)")
         if x >= width or y >= height:
             raise ValueError(
-                f"Point ({x}, {y}) is outside image bounds ({width}x{height})"
+                f"--points: ({x}, {y}) is outside image bounds (0 <= x < {width}, 0 <= y < {height})"
             )
 
 
@@ -163,11 +165,9 @@ def _validate_region_bounds(
     width: int,
     height: int,
 ) -> None:
-    x1, y1, x2, y2 = region
-    if x2 > width or y2 > height:
+    if region[2] > width or region[3] > height:
         raise ValueError(
-            f"Region [{x1}, {y1}, {x2}, {y2}] exceeds image bounds "
-            f"({width}x{height})"
+            f"--region exceeds image bounds ({rectangle_bounds(width, height)})"
         )
 
 

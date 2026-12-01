@@ -24,6 +24,8 @@ from typing import Any
 
 from PIL import Image, ImageChops, UnidentifiedImageError
 
+from agentkit.image._coordinates import RECTANGLE_ORDER, rectangle_bounds
+
 from ._components import (
     ComponentTracker,
     iter_component_artifact,
@@ -61,21 +63,21 @@ def diff_image(
     region: Region | None = None,
 ) -> dict[str, str]:
     if type(tolerance) is not int:
-        raise TypeError("Tolerance must be an integer")
+        raise TypeError("--tolerance must be an integer (0..255)")
     if not 0 <= tolerance <= 255:
-        raise ValueError("Tolerance must be between 0 and 255")
+        raise ValueError("--tolerance must be between 0 and 255")
 
     if type(min_area) is not int:
-        raise TypeError("Minimum area must be an integer")
+        raise TypeError("--min-area must be a positive integer")
     if min_area < 1:
-        raise ValueError("Minimum area must be a positive integer")
+        raise ValueError("--min-area must be a positive integer")
 
     validated_region = _validate_region(region) if region is not None else None
 
     before_source = _resolve_source(before)
     after_source = _resolve_source(after)
-    json_output = _resolve_output(output, ".json")
-    png_output = _resolve_output(image, ".png")
+    json_output = _resolve_output(output, ".json", "output")
+    png_output = _resolve_output(image, ".png", "image")
 
     if json_output == png_output:
         raise ValueError("Output paths must be different")
@@ -95,7 +97,7 @@ def diff_image(
     try:
         if before_image.size != after_image.size:
             raise ValueError(
-                "Images must have identical dimensions: "
+                "before and after images must have identical dimensions: "
                 f"{before_image.width}x{before_image.height} and "
                 f"{after_image.width}x{after_image.height}"
             )
@@ -156,11 +158,11 @@ def _resolve_source(value: str | Path) -> Path:
     return source
 
 
-def _resolve_output(value: str | Path, suffix: str) -> Path:
+def _resolve_output(value: str | Path, suffix: str, argument: str) -> Path:
     requested = Path(value).expanduser()
     output = requested.parent.resolve() / requested.name
     if output.suffix.lower() != suffix:
-        raise ValueError(f"Output must use the {suffix} extension")
+        raise ValueError(f"{argument} must use the {suffix} extension")
     return output
 
 
@@ -170,13 +172,13 @@ def _validate_region(region: object) -> Region:
         or len(region) != 4
         or any(type(value) is not int for value in region)
     ):
-        raise TypeError("Region must contain exactly four integers")
+        raise TypeError("--region must contain four integers (x1,y1,x2,y2)")
 
     x1, y1, x2, y2 = region
     if x1 < 0 or y1 < 0:
-        raise ValueError("Region coordinates cannot be negative")
+        raise ValueError(f"--region coordinates cannot be negative ({RECTANGLE_ORDER})")
     if x2 <= x1 or y2 <= y1:
-        raise ValueError("Region requires x2 > x1 and y2 > y1")
+        raise ValueError(f"Region requires {RECTANGLE_ORDER} (--region)")
     return (x1, y1, x2, y2)
 
 
@@ -185,11 +187,9 @@ def _validate_region_bounds(
     width: int,
     height: int,
 ) -> Region:
-    x1, y1, x2, y2 = region
-    if x2 > width or y2 > height:
+    if region[2] > width or region[3] > height:
         raise ValueError(
-            f"Region [{x1}, {y1}, {x2}, {y2}] exceeds image bounds "
-            f"({width}x{height})"
+            f"--region exceeds image bounds ({rectangle_bounds(width, height)})"
         )
     return region
 

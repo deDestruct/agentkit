@@ -50,7 +50,7 @@ def _parse_points(value: str) -> list[tuple[int, int]]:
             y = int(parts[1].strip())
         except ValueError as exc:
             raise argparse.ArgumentTypeError(
-                f"Invalid point {entry!r}: coordinates must be integers"
+                f"Invalid point {entry!r}: expected x,y (integers)"
             ) from exc
         points.append((x, y))
     return points
@@ -74,7 +74,7 @@ def _parse_region(value: str) -> tuple[int, int, int, int]:
         x1, y1, x2, y2 = (int(part.strip()) for part in parts)
     except ValueError as exc:
         raise argparse.ArgumentTypeError(
-            "Region coordinates must be integers"
+            "Region coordinates must be integers (x1,y1,x2,y2)"
         ) from exc
     return x1, y1, x2, y2
 

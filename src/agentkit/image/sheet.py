@@ -87,9 +87,9 @@ def sheet_images(
     per_sheet: int = DEFAULT_PER_SHEET,
 ) -> dict[str, object]:
     if type(per_sheet) is not int:
-        raise TypeError("Images per sheet must be an integer")
+        raise TypeError("--per-sheet must be an integer > 0")
     if per_sheet < 1:
-        raise ValueError("Images per sheet must be positive")
+        raise ValueError("--per-sheet must be positive")
 
     columns = isqrt(per_sheet - 1) + 1
     rows = (per_sheet + columns - 1) // columns
@@ -105,7 +105,7 @@ def sheet_images(
     cell_height = (SHEET_HEIGHT - GAP * (rows + 1)) // rows
     image_height = cell_height - LABEL_HEIGHT
     if cell_width < 1 or image_height < 1:
-        raise ValueError("Too many images per sheet for the configured dimensions")
+        raise ValueError("Too many images per sheet (reduce --per-sheet)")
 
     paths = _collect_sources(sources)
     output = Path(output).expanduser().resolve()

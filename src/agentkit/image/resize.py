@@ -22,13 +22,13 @@ def resize_image(
     quality: int | None = None,
 ) -> dict[str, str]:
     if isinstance(scale, bool) or not isinstance(scale, (int, float)):
-        raise TypeError("Scale must be a number")
+        raise TypeError("--scale must be a number (finite, > 0)")
     try:
         scale = float(scale)
     except OverflowError as exc:
-        raise ValueError("Scale is too large") from exc
+        raise ValueError("--scale is too large (must be finite)") from exc
     if not math.isfinite(scale) or scale <= 0:
-        raise ValueError("Scale must be finite and positive")
+        raise ValueError("--scale must be finite and positive")
 
     source, output, output_format, save_options = prepare_image_paths(
         source, output, quality
@@ -46,12 +46,12 @@ def resize_image(
         width, height = image.size
         scaled = (width * scale, height * scale)
         if not all(math.isfinite(value) for value in scaled):
-            raise ValueError("Resulting dimensions are too large")
+            raise ValueError("Resulting dimensions are too large (reduce --scale)")
         new_width, new_height = map(round, scaled)
         if new_width < 1 or new_height < 1:
-            raise ValueError("Resulting dimensions are too small")
+            raise ValueError("Resulting dimensions are too small (increase --scale)")
         if new_width * new_height > MAX_PIXELS:
-            raise ValueError("Resulting image exceeds pixel limit")
+            raise ValueError(f"Resulting image exceeds pixel limit ({MAX_PIXELS}; reduce --scale)")
 
         load_single_frame(image)
 

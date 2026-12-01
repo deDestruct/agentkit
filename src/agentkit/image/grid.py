@@ -186,13 +186,13 @@ def grid_image(
     quality: int | None = None,
 ) -> dict[str, str]:
     if type(step) is not int:
-        raise TypeError("Step must be an integer")
+        raise TypeError("--step must be a positive integer")
     if step < 1:
-        raise ValueError("Step must be a positive integer")
+        raise ValueError("--step must be a positive integer")
     if type(opacity) is not int:
-        raise TypeError("Opacity must be an integer")
+        raise TypeError("--opacity must be an integer (0..100)")
     if not 0 <= opacity <= 100:
-        raise ValueError("Opacity must be between 0 and 100")
+        raise ValueError("--opacity must be between 0 and 100")
     if not isinstance(color, str) or color not in PALETTE:
         raise ValueError(f"Color must be one of: {', '.join(PALETTE)}")
 
@@ -204,20 +204,20 @@ def grid_image(
     # Resolve the parent only: keep the final symlink visible.
     output = requested.parent.resolve() / requested.name
     if source == output:
-        raise ValueError("Source and output must be different")
+        raise ValueError("source and output must be different")
     if output.exists() or output.is_symlink():
         raise FileExistsError(f"Output already exists: {output}")
 
     output_format = OUTPUT_FORMATS.get(output.suffix.lower())
     if output_format is None:
-        raise ValueError(f"Unsupported output format: {output.suffix}")
+        raise ValueError(f"Unsupported output format for output: {output.suffix!r} (use {', '.join(OUTPUT_FORMATS)})")
     if quality is not None:
         if type(quality) is not int:
-            raise TypeError("JPEG quality must be an integer")
+            raise TypeError("--quality must be an integer (1..95, JPEG only)")
         if not 1 <= quality <= 95:
-            raise ValueError("JPEG quality must be between 1 and 95")
+            raise ValueError("--quality must be between 1 and 95")
         if output_format != "JPEG":
-            raise ValueError("Quality is supported only for JPEG output")
+            raise ValueError("--quality only for JPEG (output .jpg or .jpeg)")
     save_options = (
         {"quality": 90 if quality is None else quality}
         if output_format == "JPEG"

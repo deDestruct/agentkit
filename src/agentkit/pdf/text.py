@@ -143,7 +143,7 @@ def extract_pdf_text(
     source, output = resolve_pdf_paths(source, output, require_json=True)
 
     if page is not None and (type(page) is not int or page < 1):
-        raise ValueError("Page number must be a positive integer")
+        raise ValueError("--page must be a positive integer (1-based)")
 
     data = read_pdf(source)
 
@@ -156,7 +156,7 @@ def extract_pdf_text(
 
             if page is not None and page > page_count:
                 raise ValueError(
-                    f"Page {page} is out of range: 1..{page_count}"
+                    f"--page {page} is out of range (1..{page_count})"
                 )
 
             page_numbers = (

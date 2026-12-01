@@ -23,6 +23,53 @@ def pdf_source(tmp_path: Path) -> Path:
     return source
 
 
+@pytest.mark.parametrize(
+    ("command", "arguments", "rule"),
+    [
+        ("render", ("--dpi", "601"), "--dpi must be an integer (1..600)"),
+        ("text", ("--page", "3"), "--page 3 is out of range (1..2)"),
+        ("render", ("--page", "1"), "--out must end in .png when --page is set"),
+    ],
+)
+def test_pdf_cli_argument_errors_include_compact_rules(
+    run_cli: RunCLI,
+    pdf_source: Path,
+    tmp_path: Path,
+    command: str,
+    arguments: tuple[str, ...],
+    rule: str,
+) -> None:
+    output = tmp_path / "out.json"
+    result = run_cli("pdf", command, pdf_source, *arguments, "--out", output)
+
+    assert result.returncode == 1
+    assert result.stdout == ""
+    assert json.loads(result.stderr) == {
+        "status": "error",
+        "error": rule,
+        "type": "ValueError",
+    }
+    assert not output.exists()
+
+
+def test_docx_cli_timeout_error_includes_compact_rule(
+    run_cli: RunCLI, tmp_path: Path
+) -> None:
+    source = tmp_path / "source.docx"
+    Document().save(str(source))
+    result = run_cli(
+        "docx", "render", source, "--out", tmp_path / "pages", "--timeout", "nan"
+    )
+
+    assert result.returncode == 1
+    assert result.stdout == ""
+    assert json.loads(result.stderr) == {
+        "status": "error",
+        "error": "--timeout must be finite and > 0 seconds",
+        "type": "ValueError",
+    }
+
+
 @pytest.mark.parametrize("command", ["info", "text", "render"])
 def test_pdf_cli_publishes_artifacts_without_overwriting(
     run_cli: RunCLI, pdf_source: Path, tmp_path: Path, command: str

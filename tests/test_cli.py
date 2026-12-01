@@ -33,6 +33,66 @@ def _payload(stream: str) -> dict[str, Any]:
     return parsed
 
 
+@pytest.mark.parametrize(
+    ("command", "arguments", "rule", "code"),
+    [
+        ("crop", ("2", "1", "1", "0"), "x1, y1 >= 0, x2 > x1, y2 > y1", 1),
+        ("crop", ("0", "0", "5", "2"), "x2 <= 4, y2 <= 2", 1),
+        (
+            "annotate",
+            ("line", "0", "0", "0", "0", "--color", "red"),
+            "(x1, y1) != (x2, y2)",
+            1,
+        ),
+        ("resize", ("--scale", "0"), "--scale must be finite and positive", 1),
+        (
+            "crop",
+            ("0", "0", "2", "2", "--quality", "98"),
+            "--quality must be between 1 and 95",
+            1,
+        ),
+        (
+            "crop",
+            ("0", "0", "2", "2", "--quality", "90"),
+            "--quality only for JPEG (--out .jpg or .jpeg)",
+            1,
+        ),
+        (
+            "sample",
+            ("--region", "0,0,3,no"),
+            "argument --region: Region coordinates must be integers (x1,y1,x2,y2)",
+            2,
+        ),
+        (
+            "sample",
+            ("--region", "0,0,0,1"),
+            "Region requires x1, y1 >= 0, x2 > x1, y2 > y1 (--region)",
+            1,
+        ),
+    ],
+)
+def test_image_cli_argument_errors_include_compact_rules(
+    run_cli: Callable,
+    rgb_png: Path,
+    tmp_path: Path,
+    command: str,
+    arguments: tuple[str, ...],
+    rule: str,
+    code: int,
+) -> None:
+    output = tmp_path / "out.png"
+    output_args = () if command == "sample" else ("--out", output)
+    result = run_cli("image", command, rgb_png, *arguments, *output_args)
+
+    assert result.returncode == code
+    assert result.stdout == ""
+    error = _payload(result.stderr)
+    assert error["status"] == "error"
+    assert error["type"] == ("CLIArgumentError" if code == 2 else "ValueError")
+    assert rule in error["error"]
+    assert not output.exists()
+
+
 def test_info_command_prints_json(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],

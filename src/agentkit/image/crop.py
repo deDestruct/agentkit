@@ -1,5 +1,6 @@
 from pathlib import Path
 
+from agentkit.image._coordinates import RECTANGLE_ORDER, rectangle_bounds
 from agentkit.image._io import (
     MAX_FILE_SIZE,
     MAX_PIXELS,
@@ -22,12 +23,12 @@ def crop_image(
         or len(box) != 4
         or any(type(value) is not int for value in box)
     ):
-        raise TypeError("Box must contain exactly four integers")
+        raise TypeError("Box must contain exactly four integers (x1 y1 x2 y2)")
     x1, y1, x2, y2 = box
     if x1 < 0 or y1 < 0:
-        raise ValueError("Coordinates cannot be negative")
+        raise ValueError(f"Coordinates cannot be negative ({RECTANGLE_ORDER})")
     if x2 <= x1 or y2 <= y1:
-        raise ValueError("Invalid crop rectangle")
+        raise ValueError(f"Invalid crop rectangle ({RECTANGLE_ORDER})")
 
     source, output, output_format, save_options = prepare_image_paths(
         source, output, quality
@@ -38,7 +39,7 @@ def crop_image(
     ) as image:
         width, height = image.size
         if x2 > width or y2 > height:
-            raise ValueError(f"Crop {box} exceeds image bounds ({width}x{height})")
+            raise ValueError(f"Crop exceeds image bounds ({rectangle_bounds(width, height)})")
         load_single_frame(image)
         with image.crop((x1, y1, x2, y2)) as cropped:
             if output_format == "JPEG" and (

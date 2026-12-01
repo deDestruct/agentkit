@@ -14,9 +14,9 @@ def resolve_pdf_paths(
     if not source.is_file():
         raise ValueError(f"Not a regular file: {source}")
     if source == output:
-        raise ValueError("Source and output must be different")
+        raise ValueError("path and --out must be different")
     if require_json and output.suffix.lower() != ".json":
-        raise ValueError("Output must be a JSON file")
+        raise ValueError("--out must end in .json")
     check_output_available(output)
     return source, output
 
