@@ -21,6 +21,7 @@ CASES = [
     ),
 ]
 IDS = ["crop", "resize", "rotate", "annotate"]
+SINGLE_IMAGE_IO = "agentkit.image._io"
 SENTINEL = b"competitor wrote this file"
 
 
@@ -84,7 +85,7 @@ def test_single_file_publication_never_overwrites_racing_file(
 ) -> None:
     source = image_factory()
     output = tmp_path / "result.png"
-    _install_racing_link(monkeypatch, module_name, output, SENTINEL)
+    _install_racing_link(monkeypatch, SINGLE_IMAGE_IO, output, SENTINEL)
     function = getattr(importlib.import_module(module_name), function_name)
 
     with pytest.raises(FileExistsError):
@@ -107,7 +108,7 @@ def test_single_file_publication_is_visible_only_after_completion(
     source = image_factory()
     output = tmp_path / "result.png"
     seen: list[Path] = []
-    _install_checking_link(monkeypatch, module_name, seen)
+    _install_checking_link(monkeypatch, SINGLE_IMAGE_IO, seen)
     function = getattr(importlib.import_module(module_name), function_name)
 
     function(source=source, output=output, **kwargs)
@@ -173,7 +174,7 @@ def test_unsupported_hardlink_fails_without_publishing(
 ) -> None:
     source = image_factory()
     output = tmp_path / "result.png"
-    _install_unsupported_link(monkeypatch, module_name)
+    _install_unsupported_link(monkeypatch, SINGLE_IMAGE_IO)
     function = getattr(importlib.import_module(module_name), function_name)
 
     with pytest.raises(OSError, match="not supported"):
