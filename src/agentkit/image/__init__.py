@@ -1,4 +1,16 @@
-from . import annotate, cli, crop, diff, find, grid, info, rotate, sample, sheet
+from . import (
+    annotate,
+    cli,
+    crop,
+    diff,
+    find,
+    grid,
+    info,
+    pipeline,
+    rotate,
+    sample,
+    sheet,
+)
 
 __all__ = [
     "annotate",
@@ -8,6 +20,7 @@ __all__ = [
     "find",
     "grid",
     "info",
+    "pipeline",
     "rotate",
     "sample",
     "sheet",

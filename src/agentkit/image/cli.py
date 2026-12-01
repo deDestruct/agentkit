@@ -25,6 +25,7 @@ from agentkit.image.grid import (
     PALETTE as GRID_PALETTE,
 )
 from agentkit.image.info import get_image_info
+from agentkit.image.pipeline import STEP_SYNTAX, pipeline_image
 from agentkit.image.resize import resize_image
 from agentkit.image.rotate import ANGLES, rotate_image
 from agentkit.image.sample import sample_image
@@ -115,6 +116,18 @@ def register(image_parser: argparse.ArgumentParser) -> None:
     rotate.add_argument("--out", required=True, help="Output image path")
     rotate.add_argument("--quality", type=int, help="JPEG quality: 1..95 (default: 90); JPEG output only")
     rotate.set_defaults(func=handle_rotate)
+
+    pipeline = tool.add_parser(
+        "pipeline",
+        help="Apply several edits to one image and save the final result",
+        description="Apply steps in the order given. Coordinates refer to the current image.",
+        epilog="Step forms: " + "; ".join(STEP_SYNTAX.values()),
+    )
+    pipeline.add_argument("path", help="Source image path")
+    pipeline.add_argument("--step", action="append", required=True, help="Quoted edit step; repeat to chain edits")
+    pipeline.add_argument("--out", required=True, help="Final output image path")
+    pipeline.add_argument("--quality", type=int, help="Final JPEG quality: 1..95 (default: 90)")
+    pipeline.set_defaults(func=handle_pipeline)
 
     sheet = tool.add_parser("sheet", help="Create image contact sheets")
     sheet.add_argument("paths", nargs="+", help="One directory or multiple image paths")
@@ -296,6 +309,11 @@ def handle_rotate(args: argparse.Namespace) -> None:
         angle=args.angle,
         quality=args.quality,
     )
+    print(json.dumps(result, ensure_ascii=False, indent=2))
+
+
+def handle_pipeline(args: argparse.Namespace) -> None:
+    result = pipeline_image(args.path, args.out, args.step, quality=args.quality)
     print(json.dumps(result, ensure_ascii=False, indent=2))
 
 

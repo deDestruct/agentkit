@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from PIL import ImageDraw
+from PIL import Image, ImageDraw
 
 from agentkit.image._coordinates import RECTANGLE_ORDER, rectangle_bounds
 from agentkit.image._io import (
@@ -27,15 +27,11 @@ PALETTE = {
 }
 
 
-def annotate_image(
-    source: str | Path,
-    output: str | Path,
+def _validate_annotation(
     shape: str,
     coordinates: tuple[int, int, int, int],
     color: str,
-    *,
-    quality: int | None = None,
-) -> dict[str, str]:
+) -> None:
     if not isinstance(shape, str) or shape not in SHAPES:
         raise ValueError("Shape must be rectangle or line")
     if not isinstance(color, str) or color not in PALETTE:
@@ -57,6 +53,64 @@ def annotate_image(
     if type(STROKE_WIDTH) is not int or STROKE_WIDTH < 1:
         raise ValueError("Stroke width must be a positive integer")
 
+
+def _check_annotation_bounds(
+    image: Image.Image, shape: str, coordinates: tuple[int, int, int, int]
+) -> None:
+    width, height = image.size
+    x1, y1, x2, y2 = coordinates
+    # Rectangles use crop's exclusive right/bottom boundaries.
+    if shape == "rectangle" and (x2 > width or y2 > height):
+        raise ValueError(f"Rectangle exceeds image bounds ({rectangle_bounds(width, height)})")
+    if shape == "line" and (max(x1, x2) >= width or max(y1, y2) >= height):
+        raise ValueError(
+            f"Line coordinates must be within 0..{width - 1} (x1, x2) "
+            f"and 0..{height - 1} (y1, y2)"
+        )
+
+
+def _annotate_pixels(
+    image: Image.Image,
+    shape: str,
+    coordinates: tuple[int, int, int, int],
+    color: str,
+    *,
+    output_format: str | None = None,
+) -> Image.Image:
+    has_alpha = "A" in image.getbands() or "transparency" in image.info
+    if has_alpha and output_format in ("JPEG", "BMP"):
+        raise ValueError("Use PNG, WEBP or TIFF to preserve transparency")
+
+    # Convert grayscale/palette images so every palette color is usable.
+    annotated = image.convert("RGBA" if has_alpha else "RGB")
+    try:
+        draw = ImageDraw.Draw(annotated)
+        if shape == "rectangle":
+            x1, y1, x2, y2 = coordinates
+            draw.rectangle(
+                (x1, y1, x2 - 1, y2 - 1),
+                fill=None,
+                outline=PALETTE[color],
+                width=min(STROKE_WIDTH, (min(x2 - x1, y2 - y1) + 1) // 2),
+            )
+        else:
+            draw.line(tuple(coordinates), fill=PALETTE[color], width=STROKE_WIDTH)
+    except BaseException:
+        annotated.close()
+        raise
+    return annotated
+
+
+def annotate_image(
+    source: str | Path,
+    output: str | Path,
+    shape: str,
+    coordinates: tuple[int, int, int, int],
+    color: str,
+    *,
+    quality: int | None = None,
+) -> dict[str, str]:
+    _validate_annotation(shape, coordinates, color)
     source, output, output_format, save_options = prepare_image_paths(
         source, output, quality
     )
@@ -64,34 +118,11 @@ def annotate_image(
     with open_image(
         source, max_file_size=MAX_FILE_SIZE, max_pixels=MAX_PIXELS
     ) as image:
-        width, height = image.size
-        # Rectangles use crop's exclusive right/bottom boundaries.
-        if shape == "rectangle" and (x2 > width or y2 > height):
-            raise ValueError(f"Rectangle exceeds image bounds ({rectangle_bounds(width, height)})")
-        if shape == "line" and (max(x1, x2) >= width or max(y1, y2) >= height):
-            raise ValueError(
-                f"Line coordinates must be within 0..{width - 1} (x1, x2) "
-                f"and 0..{height - 1} (y1, y2)"
-            )
+        _check_annotation_bounds(image, shape, coordinates)
         load_single_frame(image)
-
-        has_alpha = "A" in image.getbands() or "transparency" in image.info
-        if has_alpha and output_format in ("JPEG", "BMP"):
-            raise ValueError("Use PNG, WEBP or TIFF to preserve transparency")
-
-        # Convert grayscale/palette images so every palette color is usable.
-        with image.convert("RGBA" if has_alpha else "RGB") as annotated:
-            draw = ImageDraw.Draw(annotated)
-            points = (x1, y1, x2, y2)
-            if shape == "rectangle":
-                draw.rectangle(
-                    (x1, y1, x2 - 1, y2 - 1),
-                    fill=None,
-                    outline=PALETTE[color],
-                    width=min(STROKE_WIDTH, (min(x2 - x1, y2 - y1) + 1) // 2),
-                )
-            else:
-                draw.line(points, fill=PALETTE[color], width=STROKE_WIDTH)
+        with _annotate_pixels(
+            image, shape, coordinates, color, output_format=output_format
+        ) as annotated:
             publish_image(
                 annotated,
                 output,

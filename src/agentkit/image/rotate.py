@@ -22,6 +22,21 @@ TRANSPOSE = {
 }
 
 
+def _validate_angle(angle: int) -> None:
+    if type(angle) is not int:
+        raise TypeError("Angle must be an integer")
+    if angle not in ANGLES:
+        raise ValueError("Angle must be one of: 90, 180, 270")
+
+
+def _rotate_pixels(image: Image.Image, angle: int) -> Image.Image:
+    rotated = image.transpose(TRANSPOSE[angle])
+    if rotated.width < 1 or rotated.height < 1:
+        rotated.close()
+        raise ValueError("Invalid rotation result")
+    return rotated
+
+
 def rotate_image(
     source: str | Path,
     output: str | Path,
@@ -29,11 +44,7 @@ def rotate_image(
     *,
     quality: int | None = None,
 ) -> dict[str, str]:
-    if type(angle) is not int:
-        raise TypeError("Angle must be an integer")
-    if angle not in ANGLES:
-        raise ValueError("Angle must be one of: 90, 180, 270")
-
+    _validate_angle(angle)
     source, output, output_format, save_options = prepare_image_paths(
         source, output, quality
     )
@@ -42,9 +53,7 @@ def rotate_image(
         source, max_file_size=MAX_FILE_SIZE, max_pixels=MAX_PIXELS
     ) as image:
         load_single_frame(image)
-        with image.transpose(TRANSPOSE[angle]) as rotated:
-            if rotated.width < 1 or rotated.height < 1:
-                raise ValueError("Invalid rotation result")
+        with _rotate_pixels(image, angle) as rotated:
             if output_format == "JPEG" and (
                 rotated.mode not in ("RGB", "L") or "transparency" in rotated.info
             ):

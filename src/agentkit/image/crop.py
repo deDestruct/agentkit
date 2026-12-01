@@ -1,5 +1,7 @@
 from pathlib import Path
 
+from PIL import Image
+
 from agentkit.image._coordinates import RECTANGLE_ORDER, rectangle_bounds
 from agentkit.image._io import (
     MAX_FILE_SIZE,
@@ -11,13 +13,7 @@ from agentkit.image._io import (
 )
 
 
-def crop_image(
-    source: str | Path,
-    output: str | Path,
-    box: tuple[int, int, int, int],
-    *,
-    quality: int | None = None,
-) -> dict[str, str]:
+def _validate_box(box: tuple[int, int, int, int]) -> None:
     if (
         not isinstance(box, (tuple, list))
         or len(box) != 4
@@ -30,6 +26,21 @@ def crop_image(
     if x2 <= x1 or y2 <= y1:
         raise ValueError(f"Invalid crop rectangle ({RECTANGLE_ORDER})")
 
+
+def _check_crop_bounds(image: Image.Image, box: tuple[int, int, int, int]) -> None:
+    width, height = image.size
+    if box[2] > width or box[3] > height:
+        raise ValueError(f"Crop exceeds image bounds ({rectangle_bounds(width, height)})")
+
+
+def crop_image(
+    source: str | Path,
+    output: str | Path,
+    box: tuple[int, int, int, int],
+    *,
+    quality: int | None = None,
+) -> dict[str, str]:
+    _validate_box(box)
     source, output, output_format, save_options = prepare_image_paths(
         source, output, quality
     )
@@ -37,11 +48,9 @@ def crop_image(
     with open_image(
         source, max_file_size=MAX_FILE_SIZE, max_pixels=MAX_PIXELS
     ) as image:
-        width, height = image.size
-        if x2 > width or y2 > height:
-            raise ValueError(f"Crop exceeds image bounds ({rectangle_bounds(width, height)})")
+        _check_crop_bounds(image, box)
         load_single_frame(image)
-        with image.crop((x1, y1, x2, y2)) as cropped:
+        with image.crop(tuple(box)) as cropped:
             if output_format == "JPEG" and (
                 cropped.mode not in ("RGB", "L") or "transparency" in cropped.info
             ):
