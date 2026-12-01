@@ -40,7 +40,9 @@ def _config_path(config: str | Path | None) -> Path:
     package_dir = Path(__file__).resolve().parents[1]
     source_dir = package_dir.parent
     if source_dir.name == "src" and (source_dir.parent / "pyproject.toml").is_file():
-        return source_dir.parent / "ocr.json"
+        project_config = source_dir.parent / "ocr.json"
+        if project_config.is_file():
+            return project_config
     return package_dir / "ocr.json"
 
 

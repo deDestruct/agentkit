@@ -1,0 +1,21 @@
+{
+  "default_model": "eslav",
+  "models": {
+    "eslav": {
+      "backend": "rapidocr",
+      "languages": ["ru", "en"],
+      "det_model": "models/ocr/ch_PP-OCRv5_det_mobile.onnx",
+      "rec_model": "models/ocr/eslav_PP-OCRv5_rec_mobile.onnx",
+      "dictionary": "models/ocr/ppocrv5_eslav_dict.txt",
+      "rec_size": [320, 48]
+    },
+    "en": {
+      "backend": "rapidocr",
+      "languages": ["en"],
+      "det_model": "models/ocr/ch_PP-OCRv5_det_mobile.onnx",
+      "rec_model": "models/ocr/en_PP-OCRv5_rec_mobile.onnx",
+      "dictionary": "models/ocr/ppocrv5_en_dict.txt",
+      "rec_size": [320, 48]
+    }
+  }
+}
