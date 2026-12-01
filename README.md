@@ -30,37 +30,22 @@ agentkit image ocr screenshot.png --config ./ocr.json --out text.json
 
 Без `--out` команда выводит JSON в stdout. В отчёте есть общий текст, строки с оценками уверенности и их координаты в исходном изображении. `--region x1,y1,x2,y2` ограничивает область. `--rec-size WIDTH HEIGHT` задаёт размер входа распознавателя для моделей, которым он нужен. Базовая установка обходится без OCR-библиотек. Для вызова OCR нужны выбранный бэкенд и подготовленные файлы модели.
 
-Чтобы не передавать пути каждый раз, профили можно сохранить в `ocr.json`:
+В [`ocr.json.example`](src/agentkit/ocr.json.example) настроены два профиля для `[ocr]`. По умолчанию используется `eslav` для русского и английского. Профиль `en` использует отдельный английский распознаватель.
 
-```json
-{
-  "default_model": "ru-en",
-  "models": {
-    "ru-en": {
-      "backend": "rapidocr",
-      "languages": ["ru", "en"],
-      "det_model": "models/v5/det.onnx",
-      "rec_model": "models/v5/eslav.onnx",
-      "dictionary": "models/v5/eslav.txt",
-      "rec_size": [640, 48]
-    },
-    "en-tiny": {
-      "backend": "rapidocrlite",
-      "languages": ["en"],
-      "det_model": "models/tiny/det.onnx",
-      "rec_model": "models/tiny/rec.onnx",
-      "dictionary": "models/tiny/keys.txt"
-    }
-  }
-}
-```
+Чтобы включить профили, скопируйте `ocr.json.example` в `ocr.json` в той же папке.
 
-AgentKit читает OCR-конфиг из `site-packages/agentkit/ocr.json`. При editable-установке `ocr.json` находится рядом с `pyproject.toml`. Команда `agentkit image ocr-models` показывает путь к конфигу. Другой файл можно указать через `--config`, а относительные пути к моделям отсчитываются от папки конфига.
+AgentKit читает OCR-конфиг из `site-packages/agentkit/ocr.json`. При editable-установке сначала проверяется `ocr.json` рядом с `pyproject.toml`, затем `src/agentkit/ocr.json`. Команда `agentkit image ocr-models` показывает путь к конфигу. Другой файл можно указать через `--config`, а относительные пути к моделям отсчитываются от папки конфига.
+
+Файлы для выбранных профилей нужно положить в `models/ocr` рядом с конфигом:
+
+- Общий детектор [`ch_PP-OCRv5_det_mobile.onnx`](https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/v3.10.0/onnx/PP-OCRv5/det/ch_PP-OCRv5_det_mobile.onnx).
+- Для `eslav` нужны [`eslav_PP-OCRv5_rec_mobile.onnx`](https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/v3.10.0/onnx/PP-OCRv5/rec/eslav_PP-OCRv5_rec_mobile.onnx) и [`ppocrv5_eslav_dict.txt`](https://raw.githubusercontent.com/PaddlePaddle/PaddleOCR/main/ppocr/utils/dict/ppocrv5_eslav_dict.txt).
+- Для `en` нужны [`en_PP-OCRv5_rec_mobile.onnx`](https://www.modelscope.cn/models/RapidAI/RapidOCR/resolve/v3.10.0/onnx/PP-OCRv5/rec/en_PP-OCRv5_rec_mobile.onnx) и [`ppocrv5_en_dict.txt`](https://raw.githubusercontent.com/PaddlePaddle/PaddleOCR/main/ppocr/utils/dict/ppocrv5_en_dict.txt).
 
 ```bash
 agentkit image ocr-models
 agentkit image ocr screenshot.png
-agentkit image ocr screenshot.png --model en-tiny --out text.json
+agentkit image ocr screenshot.png --model en --out text.json
 ```
 
 `ocr-models` выводит настройки профилей даже без OCR-библиотек. Для распознавания должен быть установлен бэкенд выбранного профиля. `languages` помогает выбрать профиль из списка, а язык распознавания задают веса и словарь.
