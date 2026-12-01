@@ -46,6 +46,15 @@ markers = ["integration: requires external binaries or services"]
 [tool.uv]
 conflicts = [[{ extra = "ocr" }, { extra = "ocr-lite" }]]
 
+[tool.uv.build-backend]
+source-exclude = [
+    "ocr.json",
+    "models/ocr",
+    "*.[oO][nN][nN][xX]",
+    "*.[oO][nN][nN][xX].*",
+    "*.[oO][nN][nN][xX]_[dD][aA][tT][aA]",
+]
+
 [tool.coverage.run]
 branch = true
 

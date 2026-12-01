@@ -11,3 +11,10 @@ wheels/
 
 # Testing 
 .coverage
+
+# Local OCR configuration and model files
+ocr.json
+**/models/ocr/
+*.[oO][nN][nN][xX]
+*.[oO][nN][nN][xX].*
+*.[oO][nN][nN][xX]_[dD][aA][tT][aA]
