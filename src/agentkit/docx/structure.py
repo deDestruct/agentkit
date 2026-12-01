@@ -857,7 +857,10 @@ def parse_docx(
 
     _validate_archive(data)
 
-    document = Document(BytesIO(data))
+    try:
+        document = Document(BytesIO(data))
+    except etree.XMLSyntaxError as exc:
+        raise ValueError(f"Invalid XML in DOCX: {source}: {exc}") from exc
 
     return StructureParser(document).parse()
 
