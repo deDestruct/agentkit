@@ -1,6 +1,6 @@
 ---
 name: agentkit
-description: Analyzes images and inspects PDF and DOCX files with AgentKit. Use for exact pixel colors, color-region coordinates, screenshot differences, image crops or transforms, document text or structure, or page rendering.
+description: Analyzes images and inspects PDF and DOCX files with AgentKit. Use for exact pixel colors, color-region coordinates, screenshot differences, image crops or transforms, OCR on images, document text or structure, or page rendering.
 ---
 
 # AgentKit
@@ -21,6 +21,7 @@ Use `agentkit --help` to discover command groups. Check command-specific help fo
 | Coordinates of regions that match a given color | `image find --color`. Read `components[].box` from the returned JSON file. Use `--region` to search within a known area. |
 | An image of a known rectangle | `image crop`. Open the output image to inspect the contents. |
 | Pixel changes between two images of the same size | `image diff`. Read the JSON summary for counts or open the PNG to see where changes occurred. |
+| Text visible in a screenshot or image | Run `image ocr-models` to see saved profiles and languages. Run `image ocr` with the default profile or select one with `--model`. Use `--region` for a known area. Line boxes use original image coordinates. |
 | Image size, mode, or format | `image info`. |
 | Coordinate labels to help pick a point or box | `image grid`. |
 

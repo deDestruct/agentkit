@@ -12,6 +12,59 @@ agentkit --help
 ```bash
 uv tool install --editable .
 ```
+
+Для OCR можно выбрать один из двух вариантов:
+
+```bash
+uv tool install --python 3.13 ".[ocr]"
+uv tool install --python 3.13 ".[ocr-lite]"
+```
+
+`[ocr]` подключает RapidOCR с ONNX Runtime. `[ocr-lite]` подключает RapidOCRLite для совместимых моделей PP-OCRv6. Оба пакета используют модуль `rapidocr`, поэтому для одного окружения выбирается один вариант.
+
+Путь к конфигу OCR можно передать через `--config`. Команда использует профиль `default_model` из этого файла.
+
+```bash
+agentkit image ocr screenshot.png --config ./ocr.json --out text.json
+```
+
+Без `--out` команда выводит JSON в stdout. В отчёте есть общий текст, строки с оценками уверенности и их координаты в исходном изображении. `--region x1,y1,x2,y2` ограничивает область. `--rec-size WIDTH HEIGHT` задаёт размер входа распознавателя для моделей, которым он нужен. Базовая установка обходится без OCR-библиотек. Для вызова OCR нужны выбранный бэкенд и подготовленные файлы модели.
+
+Чтобы не передавать пути каждый раз, профили можно сохранить в `ocr.json`:
+
+```json
+{
+  "default_model": "ru-en",
+  "models": {
+    "ru-en": {
+      "backend": "rapidocr",
+      "languages": ["ru", "en"],
+      "det_model": "models/v5/det.onnx",
+      "rec_model": "models/v5/eslav.onnx",
+      "dictionary": "models/v5/eslav.txt",
+      "rec_size": [640, 48]
+    },
+    "en-tiny": {
+      "backend": "rapidocrlite",
+      "languages": ["en"],
+      "det_model": "models/tiny/det.onnx",
+      "rec_model": "models/tiny/rec.onnx",
+      "dictionary": "models/tiny/keys.txt"
+    }
+  }
+}
+```
+
+AgentKit читает OCR-конфиг из `site-packages/agentkit/ocr.json`. При editable-установке `ocr.json` находится рядом с `pyproject.toml`. Команда `agentkit image ocr-models` показывает путь к конфигу. Другой файл можно указать через `--config`, а относительные пути к моделям отсчитываются от папки конфига.
+
+```bash
+agentkit image ocr-models
+agentkit image ocr screenshot.png
+agentkit image ocr screenshot.png --model en-tiny --out text.json
+```
+
+`ocr-models` выводит настройки профилей даже без OCR-библиотек. Для распознавания должен быть установлен бэкенд выбранного профиля. `languages` помогает выбрать профиль из списка, а язык распознавания задают веса и словарь.
+
 # Зависимости
 - Pillow
 - pypdfium2
@@ -31,6 +84,7 @@ uv tool install --editable .
         find.py         # найти области заданного цвета
         grid.py         # наложить сетку на изображения с отметкой координат
         info.py         # информация об изображении(размер)
+        ocr.py          # распознать текст с локальными моделями
         pipeline.py     # выполнить несколько преобразований и сохранить только итог
         resize.py       # изменить размер изображения с учетом пропорций
         rotate.py       # повернуть изображение
