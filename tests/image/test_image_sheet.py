@@ -83,6 +83,40 @@ def test_creates_one_sheet_for_few_images(image_factory, tmp_path: Path) -> None
         assert image.size == (1920, 1080)
 
 
+@pytest.mark.parametrize(
+    ("background", "canvas_rgb", "label_rgb"),
+    [
+        ("white", (255, 255, 255), (0, 0, 0)),
+        ("black", (0, 0, 0), (255, 255, 255)),
+    ],
+)
+def test_sheet_background_controls_transparency_and_label_contrast(
+    run_cli,
+    tmp_path: Path,
+    background: str,
+    canvas_rgb: tuple[int, int, int],
+    label_rgb: tuple[int, int, int],
+) -> None:
+    source = tmp_path / "transparent.png"
+    with Image.new("RGBA", (4, 3), (255, 0, 0, 0)) as image:
+        image.save(source)
+
+    output = tmp_path / "sheets"
+    result = run_cli(
+        "image", "sheet", source, "--out", output, "--background", background
+    )
+
+    assert result.returncode == 0, result.stderr
+    with Image.open(output / "sheet_0001.png") as image:
+        assert image.getpixel((0, 0)) == canvas_rgb
+        center = (LEFT[0] + CELL_WIDTH // 2, TOP[0] + IMAGE_HEIGHT // 2)
+        assert image.getpixel(center) == canvas_rgb
+        with image.crop(
+            (LEFT[0], TOP[0] + IMAGE_HEIGHT, LEFT[0] + 30, TOP[0] + CELL_HEIGHT)
+        ) as label:
+            assert any(color == label_rgb for _, color in label.getcolors() or [])
+
+
 def test_splits_images_between_sheets(image_factory, tmp_path: Path) -> None:
     sources = [image_factory(f"{index:02d}.png") for index in range(13)]
     output = tmp_path / "sheets"

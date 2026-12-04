@@ -29,7 +29,7 @@ Use `agentkit --help` to discover command groups. Check command-specific help fo
 - `image rotate` — rotate an image clockwise by 90, 180 or 270 degrees.
 - `image annotate` — add geometric annotations.
 - `image pipeline` — apply several known edits to one input and save the final image. Repeat `--step` for `crop`, `rotate`, `resize`, or `annotate`. For example, `agentkit image pipeline screen.png --step "crop 10 20 90 60" --step "resize 2" --out detail.png`. Each step sees the result of the previous step.
-- `image sheet` — combine multiple images for visual inspection.
+- `image sheet` — combine multiple images for visual inspection. Use `--background black` for a dark sheet or `--background white` for the default white background.
 
 **Example. Find and show a colored marker.**
 

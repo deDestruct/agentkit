@@ -31,7 +31,12 @@ from agentkit.image.pipeline import STEP_SYNTAX, pipeline_image
 from agentkit.image.resize import resize_image
 from agentkit.image.rotate import ANGLES, rotate_image
 from agentkit.image.sample import sample_image
-from agentkit.image.sheet import DEFAULT_PER_SHEET, sheet_images
+from agentkit.image.sheet import (
+    BACKGROUND,
+    BACKGROUNDS,
+    DEFAULT_PER_SHEET,
+    sheet_images,
+)
 
 
 def _parse_points(value: str) -> list[tuple[int, int]]:
@@ -157,6 +162,12 @@ def register(image_parser: argparse.ArgumentParser) -> None:
         type=int,
         default=DEFAULT_PER_SHEET,
         help="Maximum images per sheet (default: %(default)s)",
+    )
+    sheet.add_argument(
+        "--background",
+        choices=BACKGROUNDS,
+        default=BACKGROUND,
+        help="Sheet background color (default: %(default)s)",
     )
     sheet.set_defaults(func=handle_sheet)
 
@@ -392,6 +403,7 @@ def handle_sheet(args: argparse.Namespace) -> None:
         sources=args.paths,
         output=args.out,
         per_sheet=args.per_sheet,
+        background=args.background,
     )
     print(json.dumps(result, ensure_ascii=False, indent=2))
 

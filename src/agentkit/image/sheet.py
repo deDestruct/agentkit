@@ -17,7 +17,9 @@ SHEET_HEIGHT = 1080
 DEFAULT_PER_SHEET = 12
 GAP = 20
 LABEL_HEIGHT = 30
+BACKGROUNDS = ("white", "black")
 BACKGROUND = "white"
+
 
 def _collect_sources(
     sources: str | Path | list[str | Path],
@@ -82,7 +84,10 @@ def sheet_images(
     output: str | Path,
     *,
     per_sheet: int = DEFAULT_PER_SHEET,
+    background: str = BACKGROUND,
 ) -> dict[str, object]:
+    if background not in BACKGROUNDS:
+        raise ValueError(f"--background must be {' or '.join(BACKGROUNDS)}")
     if type(per_sheet) is not int:
         raise TypeError("--per-sheet must be an integer > 0")
     if per_sheet < 1:
@@ -117,6 +122,7 @@ def sheet_images(
             raise FileExistsError(f"Output already exists: {destination}")
 
     font = ImageFont.load_default(size=20)
+    label_color = "white" if background == "black" else "black"
     sheets = []
     with tempfile.TemporaryDirectory(
         dir=output, prefix=".agentkit-", ignore_cleanup_errors=True,
@@ -125,7 +131,7 @@ def sheet_images(
         for page, destination in enumerate(destinations):
             start = page * per_sheet
             entries = []
-            with Image.new("RGB", (SHEET_WIDTH, SHEET_HEIGHT), BACKGROUND) as canvas:
+            with Image.new("RGB", (SHEET_WIDTH, SHEET_HEIGHT), background) as canvas:
                 draw = ImageDraw.Draw(canvas)
                 for slot, path in enumerate(paths[start:start + per_sheet]):
                     row, column = divmod(slot, columns)
@@ -141,7 +147,7 @@ def sheet_images(
 
                     draw.text(
                         (left, top + image_height + 4),
-                        str(index), font=font, fill="black",
+                        str(index), font=font, fill=label_color,
                     )
                     entries.append({"index": index, "source": str(path), "box": box})
 
