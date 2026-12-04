@@ -10,6 +10,9 @@ from PIL import Image, UnidentifiedImageError
 
 MAX_FILE_SIZE = 100 * 1024 * 1024
 MAX_PIXELS = 50_000_000
+INPUT_EXTENSIONS = {
+    ".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tif", ".tiff", ".gif",
+}
 OUTPUT_FORMATS = {
     ".png": "PNG",
     ".jpg": "JPEG",

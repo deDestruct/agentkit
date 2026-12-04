@@ -7,6 +7,8 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont, UnidentifiedImageError
 
+from agentkit.image._io import INPUT_EXTENSIONS
+
 MAX_FILE_SIZE = 100 * 1024 * 1024
 MAX_PIXELS = 50_000_000
 
@@ -16,11 +18,6 @@ DEFAULT_PER_SHEET = 12
 GAP = 20
 LABEL_HEIGHT = 30
 BACKGROUND = "white"
-
-INPUT_EXTENSIONS = {
-    ".png", ".jpg", ".jpeg", ".webp", ".bmp", ".tif", ".tiff", ".gif",
-}
-
 
 def _collect_sources(
     sources: str | Path | list[str | Path],

@@ -115,7 +115,7 @@ def test_ocr_cli_routes_local_models_and_maps_region_coordinates(
 
 def test_ocr_warnings_flag_suspicious_fragments_instead_of_entire_mixed_lines() -> None:
     lines = [
-        "IP-адрес и Cisco Packet Tracer. ГОСТ № 123, дом№5",
+        "IP-адрес и Cisco Packet Tracer. ГОСТ № 123, дом№5. 下载 Windows",
         "Настройка I\u0420-сети для VLA№1",
         "Фамилия.\u0422.A и Имярек \u041e.A.",
         "A. Пример и Участник \u0422. \u0410.",
@@ -131,6 +131,108 @@ def test_ocr_warnings_flag_suspicious_fragments_instead_of_entire_mixed_lines() 
         {"line": 5, "code": "mixed_script", "text": "R2Iв\u04451"},
         {"line": 5, "code": "embedded_number_sign", "text": "Д№S"},
     ]
+
+
+@pytest.mark.parametrize("directory", [False, True])
+def test_ocr_cli_reuses_engine_and_reports_failed_images(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    rgb_png: Path,
+    tmp_path: Path,
+    model_files: tuple[Path, Path, Path],
+    directory: bool,
+) -> None:
+    inputs = tmp_path / "inputs"
+    inputs.mkdir()
+    a, b = inputs / "a.PNG", inputs / "b.png"
+    for path in (a, b):
+        path.write_bytes(rgb_png.read_bytes())
+    bad = inputs / "bad.png"
+    bad.write_bytes(b"not an image")
+    (inputs / "other.txt").touch()
+
+    detector, recognizer, dictionary = model_files
+    config = tmp_path / "ocr.json"
+    config.write_text(
+        json.dumps(
+            {
+                "default_model": "en",
+                "models": {
+                    "en": {
+                        "backend": "rapidocr",
+                        "det_model": detector.name,
+                        "rec_model": recognizer.name,
+                        "dictionary": dictionary.name,
+                    }
+                },
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    def installed(package: str) -> object:
+        if package != "rapidocr":
+            raise PackageNotFoundError(package)
+        return object()
+
+    loads = 0
+    reads = 0
+
+    def load_engine(**params: object) -> object:
+        nonlocal loads
+        loads += 1
+
+        def run_engine(image: Image.Image, **options: bool) -> SimpleNamespace:
+            nonlocal reads
+            reads += 1
+            return SimpleNamespace(
+                txts=("Example",),
+                scores=(0.9,),
+                boxes=[[(0, 0), (1, 0), (1, 1), (0, 1)]],
+            )
+
+        return run_engine
+
+    monkeypatch.setattr(ocr, "distribution", installed)
+    monkeypatch.setattr(
+        ocr, "import_module", lambda _: SimpleNamespace(RapidOCR=load_engine)
+    )
+    args = ["agentkit", "image", "ocr"]
+    sources = [a, b, bad] if directory else [b, bad, a]
+    args.extend([str(inputs)] if directory else map(str, sources))
+    args.extend(["--config", str(config)])
+    output = tmp_path / "batch.json"
+    if directory:
+        args.extend(["--out", str(output)])
+    monkeypatch.setattr(sys, "argv", args)
+
+    with pytest.raises(SystemExit) as exc:
+        cli.main()
+    assert exc.value.code == 1
+    assert (loads, reads) == (1, 2)
+    captured = capsys.readouterr()
+    assert captured.err == ""
+    result = json.loads(captured.out)
+    summary = {
+        "status": "partial",
+        "backend": "rapidocr",
+        "model": "en",
+        "count": 3,
+        "failed": 1,
+    }
+    if directory:
+        assert result == {**summary, "output": str(output)}
+        result = json.loads(output.read_text(encoding="utf-8"))
+    entries = result.pop("results")
+    assert result == summary
+    assert [entry["source"] for entry in entries] == list(map(str, sources))
+    assert [entry["text"] for entry in entries if entry["status"] == "ok"] == [
+        "Example",
+        "Example",
+    ]
+    assert "Invalid or unsafe image" in next(
+        entry["error"] for entry in entries if entry["status"] == "error"
+    )
 
 
 @pytest.mark.parametrize(

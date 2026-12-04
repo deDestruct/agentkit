@@ -90,7 +90,7 @@ def register(image_parser: argparse.ArgumentParser) -> None:
     info.set_defaults(func=handle_info)
 
     ocr = tool.add_parser("ocr", help="Recognize text with local ONNX models")
-    ocr.add_argument("path", help="Source image path")
+    ocr.add_argument("path", nargs="+", help="Image paths, or one directory of images")
     ocr.add_argument("--model", help="Saved model profile. Defaults to default_model in the OCR config.")
     config_help = "OCR profiles JSON path. Defaults to ocr.json in the AgentKit installation."
     ocr.add_argument("--config", help=config_help)
@@ -99,7 +99,7 @@ def register(image_parser: argparse.ArgumentParser) -> None:
     ocr.add_argument("--rec-model", help="Local text recognizer .onnx file")
     ocr.add_argument("--dict", dest="dictionary", help="Matching recognizer vocabulary .txt file")
     ocr.add_argument("--rec-size", type=int, nargs=2, metavar=("WIDTH", "HEIGHT"), help="Recognizer input size. Defaults to the backend setting.")
-    ocr.add_argument("--region", type=_parse_region, help="Read only this region as x1,y1,x2,y2")
+    ocr.add_argument("--region", type=_parse_region, help="Read this region (x1,y1,x2,y2) from each image")
     ocr.add_argument("--out", help="New JSON report path. Defaults to stdout.")
     ocr.set_defaults(func=handle_ocr, ocr_parser=ocr)
 
@@ -310,6 +310,7 @@ def handle_info(args: argparse.Namespace) -> None:
 def handle_ocr(args: argparse.Namespace) -> None:
     det_model, rec_model, dictionary = args.det_model, args.rec_model, args.dictionary
     backend = args.backend
+    model = None
     rec_size = tuple(args.rec_size) if args.rec_size is not None else None
     if any(value is not None for value in (det_model, rec_model, dictionary)):
         if args.model is not None or args.config is not None:
@@ -317,7 +318,9 @@ def handle_ocr(args: argparse.Namespace) -> None:
         if det_model is None or rec_model is None or dictionary is None:
             args.ocr_parser.error("Local model files require --det-model, --rec-model and --dict together.")
     else:
-        profile = load_ocr_profiles(args.config).select(args.model)
+        profiles = load_ocr_profiles(args.config)
+        model = profiles.default_model if args.model is None else args.model
+        profile = profiles.select(model)
         det_model, rec_model, dictionary = profile.det_model, profile.rec_model, profile.dictionary
         if backend is None:
             backend = profile.backend
@@ -325,16 +328,19 @@ def handle_ocr(args: argparse.Namespace) -> None:
             rec_size = profile.rec_size
 
     result = ocr_image(
-        args.path,
+        args.path[0] if len(args.path) == 1 else args.path,
         det_model=det_model,
         rec_model=rec_model,
         dictionary=dictionary,
         backend=backend if backend is not None else "auto",
+        model=model,
         region=args.region,
         rec_size=rec_size,
         output=args.out,
     )
     print(json.dumps(result, ensure_ascii=False, separators=(",", ":"), allow_nan=False))
+    if result["status"] in ("partial", "error"):
+        raise SystemExit(1)
 
 
 def handle_ocr_models(args: argparse.Namespace) -> None:

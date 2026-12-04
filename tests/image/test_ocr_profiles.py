@@ -59,6 +59,7 @@ def test_ocr_cli_loads_default_profile_from_explicit_config(
         assert options["rec_model"] == profiles_file.parent / "v5/rec.onnx"
         assert options["dictionary"] == profiles_file.parent / "v5/keys.txt"
         assert options["backend"] == "rapidocr"
+        assert options["model"] == "ru-en"
         assert options["rec_size"] == (640, 48)
         return {"status": "ok"}
 
@@ -138,6 +139,7 @@ def test_ocr_cli_explicit_config_model_and_size_override_defaults(
         assert source == "screen.png"
         assert options["rec_model"] == profiles_file.parent / "tiny/rec.onnx"
         assert options["backend"] == "rapidocrlite"
+        assert options["model"] == "en-tiny"
         assert options["rec_size"] == (320, 48)
         return {"status": "ok"}
 
