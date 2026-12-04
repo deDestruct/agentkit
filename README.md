@@ -96,6 +96,10 @@ agentkit image pipeline input.png --step "crop 0 0 100 80" --step "rotate 90" --
 ```
 Шаги выполняются по порядку. Координаты относятся к изображению на текущем шаге.
 
+# Ограничения PDF
+
+Команды `pdf info`, `pdf text` и `pdf render` принимают PDF до 150 МиБ. Для каждого выходного PNG или JSON действует лимит 100 МиБ.
+
 # DEV COMMANDS
 ```bash
 ruff check --fix --diff # посмотреть безопасные правки

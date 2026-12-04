@@ -82,7 +82,7 @@ Open rendered images using the available image-viewing tool. Use contact sheets 
 
 ## Limitations
 
-- Maximum file size: 100 MiB.
+- Maximum input file size is 150 MiB for PDF and 100 MiB for images and DOCX.
 - Maximum raster image size: 50 million pixels.
 - Image transformations operate on stored pixels: EXIF Orientation is not applied automatically.
 - Preservation of output metadata, including EXIF, ICC and DPI, is not guaranteed.

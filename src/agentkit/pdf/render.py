@@ -6,7 +6,7 @@ from pathlib import Path
 import pypdfium2 as pdfium
 
 from agentkit.pdf._io import (
-    MAX_FILE_SIZE,
+    MAX_OUTPUT_SIZE,
     check_output_available,
     encode_json,
     read_pdf,
@@ -73,7 +73,7 @@ def _render_page(
 
             size = buffer.tell()
 
-            if size > MAX_FILE_SIZE:
+            if size > MAX_OUTPUT_SIZE:
                 raise ValueError(
                     f"Page {page_number} exceeds 100 MiB limit"
                 )
@@ -191,7 +191,7 @@ def render_pdf(
         }
 
         payload = encode_json(result)
-        if len(payload) > MAX_FILE_SIZE:
+        if len(payload) > MAX_OUTPUT_SIZE:
             raise ValueError(f"Output exceeds 100 MiB limit: {result_path}")
         write_output(result_path, payload)
         created_files.append(result_path)

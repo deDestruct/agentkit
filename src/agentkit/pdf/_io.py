@@ -2,7 +2,9 @@ import json
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
-MAX_FILE_SIZE = 100 * 1024 * 1024
+MAX_PDF_SIZE_MIB = 150
+MAX_PDF_SIZE = MAX_PDF_SIZE_MIB * 1024 * 1024
+MAX_OUTPUT_SIZE = 100 * 1024 * 1024
 
 
 def resolve_pdf_paths(
@@ -28,12 +30,12 @@ def check_output_available(output: Path) -> None:
 
 def read_pdf(source: Path) -> bytes:
     with source.open("rb") as stream:
-        data = stream.read(MAX_FILE_SIZE + 1)
+        data = stream.read(MAX_PDF_SIZE + 1)
 
     if not data:
         raise ValueError(f"File is empty: {source}")
-    if len(data) > MAX_FILE_SIZE:
-        raise ValueError(f"File exceeds 100 MiB limit: {source}")
+    if len(data) > MAX_PDF_SIZE:
+        raise ValueError(f"PDF exceeds {MAX_PDF_SIZE_MIB} MiB limit: {source}")
     return data
 
 
@@ -44,7 +46,7 @@ def encode_json(result: object) -> bytes:
 
 def write_json_output(output: Path, result: object) -> None:
     payload = encode_json(result)
-    if len(payload) > MAX_FILE_SIZE:
+    if len(payload) > MAX_OUTPUT_SIZE:
         raise ValueError("Output JSON exceeds 100 MiB limit")
 
     output.parent.mkdir(parents=True, exist_ok=True)
